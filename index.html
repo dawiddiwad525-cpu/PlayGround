@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Transit Tycoon</title>
+<style>
+*{box-sizing:border-box} :root{--ink:#172234;--cream:#f7f4eb;--orange:#e7793b;--green:#5e9e72;--blue:#6a9eb9} 
+body{margin:0;font-family:"Trebuchet MS",Arial,sans-serif;background:#dfe9e4;color:var(--ink);overflow:hidden;user-select:none}
+#app{height:100dvh;display:grid;grid-template-rows:72px minmax(0,1fr) 92px}
+header{display:flex;align-items:center;gap:22px;padding:10px 18px;background:var(--cream);border-bottom:3px solid #cbd4ce;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}.logo{width:46px;height:46px;border-radius:12px;background:var(--orange);display:grid;place-items:center;color:white;font-size:27px;box-shadow:inset 0 -5px rgba(0,0,0,.12)}
+.brand h1{font-size:18px;line-height:17px;margin:0;letter-spacing:.5px}.brand small{color:#7d887e}.stat{min-width:92px;border-left:1px solid #d6d8d1;padding-left:14px}.stat label{display:block;font-size:10px;color:#788179;text-transform:uppercase;font-weight:bold}.stat b{font-size:18px}.cash{color:#397d55}.rate{color:#8e6854}
+#world{position:relative;overflow:hidden;background:#9bb9a1}.viewport{position:absolute;inset:0;overflow:hidden;cursor:grab}.viewport.dragging{cursor:grabbing}
+#scene{position:absolute;width:1600px;height:950px;left:50%;top:50%;transform-origin:center;transform:translate(-50%,-50%)}
+svg{position:absolute;inset:0;width:100%;height:100%}
+.topbar{position:absolute;left:16px;top:14px;display:flex;gap:8px;z-index:3}.town-chip{background:rgba(250,247,237,.96);border:2px solid #bdc9c0;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:bold;box-shadow:0 4px 12px rgba(50,70,55,.12)}
+.pause{width:38px;height:38px;border:2px solid #bdc9c0;border-radius:10px;background:var(--cream);font-size:17px;cursor:pointer;color:var(--ink)}
+#bottom{background:var(--cream);border-top:3px solid #cbd4ce;display:flex;align-items:center;padding:8px 14px;gap:10px;z-index:5}
+.tool{width:82px;height:74px;border:0;border-radius:12px;background:transparent;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:bold}.tool:hover,.tool.active{background:#e7eadf}.tool.active{outline:3px solid var(--orange)}.icon{width:42px;height:42px;border-radius:10px;background:#fff;border:2px solid #ccd3ca;display:grid;place-items:center;font-size:23px}.tool.active .icon{background:#fff1e7;border-color:#e7a47d}.cost{color:#718077;font-size:9px}.spacer{flex:1}.speed{display:flex;background:#e4e7df;border-radius:10px;padding:4px}.speed button{border:0;background:transparent;width:38px;height:38px;border-radius:8px;cursor:pointer;font-weight:bold}.speed button.active{background:var(--cream);box-shadow:0 2px 7px #b7bdb5}
+#toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);background:#172234;color:white;padding:10px 16px;border-radius:8px;opacity:0;transition:.25s;z-index:20;font-size:13px}.show{opacity:1!important;transform:translateX(-50%) translateY(0)!important}
+.building{cursor:pointer}.building:hover{filter:brightness(1.07)}
+@media(max-width:700px){#app{grid-template-rows:62px minmax(0,1fr) 82px}header{gap:8px;padding:7px 8px}.brand h1{font-size:14px}.brand small{display:none}.logo{width:38px;height:38px}.stat{min-width:70px;padding-left:8px}.stat b{font-size:14px}.stat:nth-of-type(4){display:none}#bottom{padding:5px;gap:2px}.tool{width:62px;height:70px;font-size:9px}.icon{width:35px;height:35px;font-size:19px}.spacer{display:none}.speed{margin-left:auto}.speed button{width:32px}.town-chip{font-size:10px}}
+</style></head>
+<body><div id="app">
+<header><div class="brand"><div class="logo">🚦</div><div><h1>METRO<br>MANAGER</h1><small>Spring • 2026</small></div></div>
+<div class="stat"><label>Balance</label><b class="cash" id="cash">$12,500</b></div><div class="stat"><label>Population</label><b id="pop">4,280</b></div><div class="stat"><label>Reputation</label><b id="rep">72%</b></div><div class="stat"><label>Income/hr</label><b class="rate" id="income">+$420</b></div></header>
+<div id="world"><div class="topbar"><button class="pause" id="pause">Ⅱ</button><div class="town-chip">RIVERDALE DISTRICT</div></div><div class="viewport" id="viewport"><div id="scene"><svg id="map" viewBox="0 0 1600 950" xmlns="http://www.w3.org/2000/svg"></svg></div></div><div id="toast"></div></div>
+<div id="bottom"><button class="tool active" data-tool="select"><span class="icon">⌖</span>Inspect</button><button class="tool" data-tool="bus"><span class="icon">🚌</span>Bus depot<span class="cost">$3,200</span></button><button class="tool" data-tool="tram"><span class="icon">🚋</span>Tram stop<span class="cost">$5,500</span></button><button class="tool" data-tool="bike"><span class="icon">🚲</span>Bike hub<span class="cost">$1,800</span></button><button class="tool" data-tool="road"><span class="icon">🛣️</span>New road<span class="cost">$600</span></button><div class="spacer"></div><div class="speed"><button data-speed="0">Ⅱ</button><button class="active" data-speed="1">▶</button><button data-speed="2">▶▶</button></div></div>
+</div>
+<script>
+const svg=document.getElementById('map'),scene=document.getElementById('scene'),viewport=document.getElementById('viewport');
+let cash=12500,population=4280,reputation=72,income=420,tool='select',speed=1,paused=false,day=12,buildings=[];
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs={},parent=svg){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e}
+function poly(points,fill,stroke='#7e9d88',sw=2){return el('polygon',{points,fill,stroke,'stroke-width':sw})}
+// map base
+el('rect',{width:1600,height:950,fill:'#9bb9a1'});
+// river
+el('path',{d:'M-20 650 C180 580 230 740 420 690 S700 560 790 610 S980 810 1190 720 S1400 620 1620 690 L1620 950 L-20 950Z',fill:'#78adc1'});
+el('path',{d:'M-20 650 C180 580 230 740 420 690 S700 560 790 610 S980 810 1190 720 S1400 620 1620 690',fill:'none',stroke:'#628fa0','stroke-width':8});
+// park
+el('path',{d:'M850 90 C980 55 1120 120 1240 210 C1370 305 1340 455 1220 485 C1080 520 910 430 830 310Z',fill:'#74a579',stroke:'#668b6b','stroke-width':3});
+// roads and blocks
+poly('120,180 760,180 790,225 150,225','#d3d0bc','#b6b7a3',3);poly('180,380 820,380 850,425 210,425','#d3d0bc','#b6b7a3',3);poly('360,520 1120,520 1150,565 390,565','#d3d0bc','#b6b7a3',3);
+poly('300,120 350,120 350,580 300,580','#d3d0bc','#b6b7a3',3);poly('620,100 670,100 670,620 620,620','#d3d0bc','#b6b7a3',3);poly('980,130 1030,130 1030,590 980,590','#d3d0bc','#b6b7a3',3);
+// road lane marks
+for(let x=180;x<780;x+=55)el('line',{x1:x,y1:203,x2:x+25,y2:203,stroke:'#f5f1d5','stroke-width':3});
+for(let y=140;y<580;y+=55)el('line',{x1:477,y1:y,x2:477,y2:y+25,stroke:'#f5f1d5','stroke-width':3,transform:'rotate(0)'});
+// houses / buildings
+function rectB(x,y,w,h,c='#d7b38f',roof='#a85f54'){const g=el('g',{class:'building','data-name':'City block'});el('rect',{x,y,width:w,height:h,rx:5,fill:c,stroke:'#7d8c7e','stroke-width':3},g);el('rect',{x:x+7,y:y+7,width:w-14,height:9,rx:3,fill:roof},g);for(let i=0;i<3;i++)el('rect',{x:x+12+i*(w-24)/3,y:y+h-17,width:8,height:9,rx:1,fill:'#6e96a3'},g);buildings.push(g)}
+rectB(420,135,115,55,'#cda378');rectB(510,280,135,70,'#d9c18f');rectB(760,230,130,70,'#b9c6b1');rectB(190,280,95,65,'#d6b68e');rectB(680,470,125,55,'#c5a98a');rectB(1035,245,95,60,'#d7b38f');rectB(1220,350,120,85,'#b9c3a7');rectB(1100,520,110,65,'#d2b48c');
+// apartments
+function tower(x,y,w,h,c){rectB(x,y,w,h,c);el('rect',{x:x+w*.25,y:y+h-20,width:w*.5,height:20,fill:'#7e9da2'})}
+tower(360,250,90,85,'#c0a99b');tower(820,125,100,75,'#b6b9a1');tower(1150,150,85,75,'#d1b89a');tower(470,475,110,55,'#b8b29c');
+// park details
+for(let i=0;i<10;i++){let x=900+i*38+(i%3)*18,y=130+(i*67)%300;el('circle',{cx:x,cy:y,r:18,fill:'#557d58'});el('circle',{cx:x-5,cy:y-7,r:12,fill:'#84a96b'})}
+el('ellipse',{cx:1080,cy:390,rx:78,ry:38,fill:'#78adc1',stroke:'#668fa0','stroke-width':4});
+// trees
+e([0,0]);
+function e(){for(let i=0;i<42;i++){let x=(i*137+90)%1500,y=(i*83+160)%620;if(y>570|| (x>850&&x<1260&&y<500))continue;el('circle',{cx:x,cy:y,r:11,fill:'#547d56'});el('circle',{cx:x-3,cy:y-4,r:7,fill:'#79a06a'})}}
+// stations
+function station(x,y,type,color,name){let g=el('g',{class:'building','data-name':name});el('rect',{x:x-30,y:y-14,width:60,height:28,rx:7,fill:'#f4efde',stroke:'#65766b','stroke-width:3},g);el('rect',{x:x-26,y:y-10,width:52,height:20,rx:4,fill:color},g);el('text',{x:x,y:y+4,'text-anchor':'middle','font-size':13,'font-weight':'bold',fill:'#fff'},g).textContent=type;buildings.push(g)}
+station(510,205,'BUS','#d66f3f','Central Bus Depot');station(635,405,'TRAM','#4e8195','Canal Tram Stop');station(960,510,'BIKE','#5f9869','Riverside Bike Hub');
+// moving bus and tram
+let bus=el('g',{});el('rect',{x:-18,y:-9,width:36,height:18,rx:5,fill:'#e36f3d',stroke:'#9c5136','stroke-width':2},bus);el('rect',{x:-12,y:-6,width:20,height:10,rx:2,fill:'#a8d0d6'},bus);el('circle',{cx:-10,cy:9,r:4,fill:'#313d3e'},bus);el('circle',{cx:10,cy:9,r:4,fill:'#313d3e'},bus);
+let tram=el('g',{});el('rect',{x:-22,y:-10,width:44,height:20,rx:5,fill:'#6b9ab0',stroke:'#537487','stroke-width:2},tram);el('rect',{x:-16,y:-7,width:32,height:12,rx:2,fill:'#b9d7d9'},tram);el('circle',{cx:-13,cy:10,r:4,fill:'#313d3e'},tram);el('circle',{cx:13,cy:10,r:4,fill:'#313d3e'},tram);
+let t=0;
+function animate(){if(!paused&&speed){t+=.012*speed;let bx=150+((t*95)%950),by=203+Math.sin(t*.7)*5;bus.setAttribute('transform',`translate(${bx},${by})`);let tx=350+(t*55)%650,ty=405+(Math.sin(tx*.04)*18);tram.setAttribute('transform',`translate(${tx},${ty})`);if(Math.floor(t)%8===0){} }requestAnimationFrame(animate)}animate();
+// controls
+function fmt(n){return '$'+n.toLocaleString()}function refresh(){cashEl.textContent=fmt(cash);popEl.textContent=population.toLocaleString();repEl.textContent=reputation+'%';incomeEl.textContent='+$'+income}
+const cashEl=document.getElementById('cash'),popEl=document.getElementById('pop'),repEl=document.getElementById('rep'),incomeEl=document.getElementById('income');
+function toast(s){let x=document.getElementById('toast');x.textContent=s;x.classList.add('show');clearTimeout(x.tt);x.tt=setTimeout(()=>x.classList.remove('show'),1800)}
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tool').forEach(x=>x.classList.remove('active'));b.classList.add('active');tool=b.dataset.tool;if(tool==='select')toast('Inspect town and stations');else toast('Choose a location on the map')});
+viewport.addEventListener('pointerdown',e=>{if(e.target.closest&&tool==='select'){}; if(tool==='select')return;let r=scene.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*1600,y=(e.clientY-r.top)/r.height*950;const cost={bus:3200,tram:5500,bike:1800,road:600}[tool];if(cash<cost){toast('Not enough funds');return}cash-=cost;population+=tool==='road'?0:35;reputation=Math.min(99,reputation+(tool==='road'?1:3));income+=tool==='bus'?160:tool==='tram'?260:tool==='bike'?90:20;station(x,y,{bus:'BUS',tram:'TRAM',bike:'BIKE',road:'ROAD'}[tool],{bus:'#d66f3f',tram:'#4e8195',bike:'#5f9869',road:'#999'}[tool],'New '+tool+' stop');refresh();toast(tool==='road'?'Road route opened':'New transit stop built')});
+// pan
+let drag=false,last={x:0,y:0},tx=0,ty=0,scale=1;viewport.onpointerdown=e=>{if(tool==='select'){drag=true;last={x:e.clientX,y:e.clientY};viewport.classList.add('dragging');viewport.setPointerCapture(e.pointerId)}};viewport.onpointermove=e=>{if(!drag)return;tx+=e.clientX-last.x;ty+=e.clientY-last.y;last={x:e.clientX,y:e.clientY};apply()};viewport.onpointerup=()=>{drag=false;viewport.classList.remove('dragging')};
+function apply(){scene.style.transform=`translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(${scale})`}
+viewport.onwheel=e=>{e.preventDefault();scale=Math.max(.65,Math.min(1.35,scale-e.deltaY*.001));apply()};
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-speed]').forEach(x=>x.classList.remove('active'));b.classList.add('active');speed=+b.dataset.speed;paused=speed===0;document.getElementById('pause').textContent=paused?'▶':'Ⅱ'});document.getElementById('pause').onclick=()=>{paused=!paused;document.querySelectorAll('[data-speed]').forEach(x=>x.classList.remove('active'));document.querySelector(`[data-speed="${paused?0:1}"]`).classList.add('active');speed=paused?0:1;document.getElementById('pause').textContent=paused?'▶':'Ⅱ'};
+setInterval(()=>{if(!paused&&speed){cash+=Math.round(income/3600*speed);day=(day+speed*.15)%30;if(Math.random()<.05)speed&&population++ ;refresh()}},1000);refresh();
+</script></body></html>
